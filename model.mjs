@@ -20,6 +20,17 @@ export function paperOrder(questions){
  const byId=new Map(questions.filter(q=>q.course==='math').map(q=>[q.id,q]))
  return paper.map(q=>byId.get(q.id)).filter(Boolean)
 }
+// The displayed question can still be showing feedback after the last answer.
+export function resumeIndex(session,items){
+ if(!Array.isArray(session?.ids)||!session.id||session.index>=session.ids.length)return -1
+ const available=new Set(),answered=new Set()
+ for(const item of items){
+  if(item.deleted)continue
+  if(item.type==='question')available.add(item.id)
+  if(item.type==='attempt'&&item.session===session.id)answered.add(item.q)
+ }
+ return session.ids.findIndex(id=>available.has(id)&&!answered.has(id))
+}
 export function stats(items){
  const result=new Map()
  for(const x of items.filter(x=>x.type==='attempt'&&!x.deleted).sort((a,b)=>a.updated-b.updated)){

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {initial,validate,merge,stats,grade,parseBulk,upgrade,paperOrder} from './model.mjs'
+import {initial,validate,merge,stats,grade,parseBulk,upgrade,paperOrder,resumeIndex} from './model.mjs'
 test('题目完整，答案与题型对应',()=>{
  const qs=validate(initial()).items.filter(x=>x.type==='question')
  assert.equal(qs.length,65)
@@ -48,4 +48,23 @@ test('旧题库升级不覆盖个人内容，第二次加载不重复添加',()=
  assert.equal(paperOrder(again.items).length,20)
  assert.equal(paperOrder(again.items)[0].title,'本地修改')
  assert.equal(again.items.length,db.items.length)
+})
+test('答完最后一题即完成，旧版停留在反馈页的单题也不再续做',()=>{
+ const {items}=initial()
+ const session={id:'one',index:0,ids:['politics-0']}
+ assert.equal(resumeIndex(undefined,items),-1)
+ assert.equal(resumeIndex(session,items),0)
+ const record={type:'attempt',session:'one',q:'politics-0',ok:true,answer:'实践'}
+ assert.equal(resumeIndex(session,[...items,record]),-1)
+ assert.equal(resumeIndex(session,[...items,{...record,ok:false}]),-1)
+})
+test('续练只看本轮作答，跳过已删除的题和已提交的题',()=>{
+ const {items}=initial()
+ const session={id:'this',index:0,ids:['math-0','removed','math-2']}
+ items.push({type:'attempt',session:'previous',q:'math-0',ok:true})
+ assert.equal(resumeIndex(session,items),0)
+ items.push({type:'attempt',session:'this',q:'math-0',ok:false})
+ assert.equal(resumeIndex(session,items),2)
+ items.push({type:'attempt',session:'this',q:'math-2',ok:true})
+ assert.equal(resumeIndex(session,items),-1)
 })

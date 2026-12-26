@@ -1,4 +1,4 @@
-import {terms,groups,day,validate,merge,stats,grade,initial,parseBulk,upgrade,paperOrder} from './model.mjs'
+import {terms,groups,day,validate,merge,stats,grade,initial,parseBulk,upgrade,paperOrder,resumeIndex} from './model.mjs'
 import {currentVersion,register,checkUpdate} from './update.js'
 const $=s=>document.querySelector(s)
 const modal=$('dialog')
@@ -56,7 +56,6 @@ async function boot(){
   const saved=await request(storage.transaction('state').objectStore('state').get('db'))
   db=saved?upgrade(validate(saved)):initial()
   session=db.session
-  if(session&&session.index<session.ids.length)page='quiz'
   render()
  }catch(e){$('main').textContent='无法读取本地题库，请允许浏览器存储并刷新。'+e.message}
 }
@@ -115,7 +114,7 @@ function home(){
  const date=new Date(),h=date.getHours()
  const today=db.items.filter(x=>x.type==='attempt'&&!x.deleted&&day(x.updated)===day()&&visible(get(get(x.q)?.course))).length
  const daily=questions[Math.floor(Date.now()/86400000)%questions.length]
- const resume=session&&session.index<session.ids.length
+ const resume=resumeIndex(session,db.items)>=0
  return `<section class="hero">
  <div class="date">${I('calendar',16)} ${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日　星期${'日一二三四五六'[date.getDay()]}</div>
  <h1>${h<6?'夜深了':h<12?'早上好':h<14?'中午好':h<18?'下午好':'晚上好'}，${esc(db.name||'同学')}</h1>
@@ -220,8 +219,9 @@ function quiz(){
  if(!q)return empty('此题已删除，请从题库重新开始。')
  const record=answers().find(t=>t.q===q.id)
  const shown=!!record||pending
+ const finished=record&&resumeIndex(session,db.items)<0
  const val=record?.answer??answer
- return `<div class="row heading">${btn('go:home',I('left',15)+'稍后继续','link')}<small>第 ${session.index+1} / ${session.ids.length} 题</small></div>
+ return `<div class="row heading">${btn('go:home',I('left',15)+(finished?'返回首页':'稍后继续'),'link')}<small>第 ${session.index+1} / ${session.ids.length} 题</small></div>
  <section class="panel practice"><div class="actions">${tag(q.kind)}${tag(get(q.course).title,1)}</div>
  <h2>${esc(q.title)}</h2>${figure(q)}
  <form id="solve">
@@ -230,7 +230,7 @@ function quiz(){
  ${shown?'':`<button class="primary">${q.kind==='简答'?'查看参考并自评':'提交答案'}</button>`}</form>
  ${shown?`<div class="feedback ${record&&!record.ok?'miss':''}"><h3>${record?(record.ok?'回答正确':'已加入错题本'):'请对照参考自评'}</h3><p><b>参考答案　</b>${esc(q.kind==='单选'?q.answer+(q.choices[q.answer.charCodeAt(0)-65]===q.answer?'':' · '+q.choices[q.answer.charCodeAt(0)-65]):q.kind==='填空'?q.answer.replaceAll('|',' / '):q.answer)}</p>
  ${q.solution?photo(q.solution):''}<p><b>解析　</b>${esc(q.explain)}</p></div>
- <div class="actions">${record?btn('why:'+q.id,'写错因 / 总结','white')+btn('next',session.index+1===session.ids.length?'查看本轮总结':'下一题','primary'):
+ <div class="actions">${record?btn('why:'+q.id,'写错因 / 总结','white')+btn('next',finished?'查看本轮总结':'下一题','primary'):
  btn('grade:no','还需练习','white')+btn('grade:yes','已答对','primary')}</div>`:''}</section>`
 }
 function result(){
@@ -241,7 +241,7 @@ function result(){
 }
 async function begin(list){
  if(!list.length){toast('没有可练习的题目');return}
- if(session&&session.index<session.ids.length&&!confirm('开始新一轮？已提交的答案会保留，当前轮次将结束。'))return
+ if(resumeIndex(session,db.items)>=0&&!confirm('开始新一轮？已提交的答案会保留，当前轮次将结束。'))return
  session={ids:list.map(q=>q.id),id:uid(),index:0}
  pending=false;answer=''
  await save();go('quiz')
@@ -408,11 +408,22 @@ document.addEventListener('click',async e=>{
   case 'b1':await begin(paperOrder(questions));break
   case 'start':setup(questions.filter(matches));break
   case 'one':await begin([x]);break
-  case 'resume':go('quiz');break
+  case 'resume':{
+   const index=resumeIndex(session,db.items)
+   if(index<0){go('home');break}
+   if(index!==session.index){pending=false;answer=''}
+   session.index=index
+   go('quiz');break
+  }
   case 'retry':await begin(wrongList());break
   case 'redo':await begin(answers().filter(t=>!t.ok).map(t=>get(t.q)).filter(Boolean));break
   case 'grade':await recordAnswer(v==='yes');break
-  case 'next':session.index++;pending=false;answer='';await save();go(session.index===session.ids.length?'result':'quiz');break
+  case 'next':{
+   const index=resumeIndex(session,db.items)
+   session.index=index<0?session.ids.length:index
+   pending=false;answer=''
+   await save();go(index<0?'result':'quiz');break
+  }
   case 'delete':{
    if(x.type==='course'&&db.items.some(t=>!t.deleted&&t.course===v)){alert('请先移动或删除此科目的题目和总结。');return}
    if(!confirm('确认删除？删除后合并备份也会同步此删除。'))return
@@ -434,6 +445,14 @@ document.addEventListener('click',async e=>{
   }
   case 'update':await checkUpdate(e.target.closest('button'),$('#updateStatus'));break
  }
+})
+// A mobile OS can restore the existing app window without another boot.
+function leaveCompletedQuiz(){
+ if(page==='quiz'&&!saving&&!document.querySelector('dialog[open]')&&resumeIndex(session,db.items)<0)go('home')
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)leaveCompletedQuiz()})
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&(matchMedia('(display-mode: standalone)').matches||navigator.standalone))leaveCompletedQuiz()
 })
 boot()
 if('serviceWorker'in navigator){

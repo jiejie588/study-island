@@ -1,10 +1,10 @@
 {
-  "version": "1.1.1",
+  "version": "1.1.2",
   "hashes": {
     "index.html": "50326ea6e707973142834e71f28e14faf006ad9d266d47c8eebc2a71d9944a6e",
     "style.css": "eff047d31a69b484f315bd40d702b46b04561a436602ed4b48dc9707f66ae0ba",
-    "app.js": "2ee136a3cb0251e6a074c3b874d0da431c2c868fc18e0ca34ccc6f9d2912a2df",
-    "model.mjs": "e875d48b4e0b5d5e9b0f686cbb239009c2cb17fd3e43ab4958fa1c8fc1b51f4b",
+    "app.js": "a05ac527154eab27b3e2f200e66c6485366a2b40f12a3c960209a847b9e10cb2",
+    "model.mjs": "293362a576061d169c28dfcda3783c727b027b51baf08fa531186f0cec1fc01b",
     "bank.mjs": "557af60654aad36c7cc5d4c7828f38e87ae71acccbd48a7c28b122617681a27a",
     "b1.mjs": "de459a9bbeaa1995190f5f1cfdbec782fe258aabe424e6f7fed6d46bae66822f",
     "manifest.webmanifest": "0d41e0427feb7e7a1b29a4f2387cba613d6cf6d2f376265b5eb3e99836538f80",
@@ -13,6 +13,6 @@
     "icon-192.png": "dd564cbbd82589c5155c9867798a1a4f198aa58ddca9db4d497274dadbe0c6d8",
     "icon-512.png": "5beba0961e0e8c99eec71dfec9021b7c79ac62d16a560041764d15ca290cee52",
     "apple.png": "248b3c8f79f791216dec2c066d09ce1cfcd55c2bbc8655a791b0912575c0364a",
-    "update.js": "2ededa5fb2ce96edca8a0fd44597d69045336573100bdb194a868b638af96dc6"
+    "update.js": "1a915142721f890f0e25a8ad13bf6760b66d7b7b804bafa3a62997115664c053"
   }
 }
