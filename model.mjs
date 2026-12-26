@@ -1,5 +1,6 @@
 
 import {bank} from './bank.mjs'
+import {paper} from './b1.mjs'
 export const terms=['全部学期',...['大一','大二','大三','大四'].flatMap(y=>[y+' · 上学期',y+' · 下学期'])]
 export const groups=['通识课','专业课','科研探索']
 export function day(stamp=Date.now()){
@@ -7,7 +8,17 @@ export function day(stamp=Date.now()){
  return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(v=>String(v).padStart(2,'0')).join('-')
 }
 export function initial(){
- return {version:1,name:'',term:0,items:bank()}
+ return {version:1,name:'',term:0,items:[...bank(),...paper]}
+}
+// Keep local edits and deletion markers when a new release adds exercises.
+export function upgrade(db){
+ const ids=new Set(db.items.map(x=>x.id))
+ const additions=paper.filter(q=>!ids.has(q.id))
+ return additions.length?{...db,items:[...db.items,...additions]}:db
+}
+export function paperOrder(questions){
+ const byId=new Map(questions.filter(q=>q.course==='math').map(q=>[q.id,q]))
+ return paper.map(q=>byId.get(q.id)).filter(Boolean)
 }
 export function stats(items){
  const result=new Map()

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {initial,validate,merge,stats,grade,parseBulk} from './model.mjs'
+import {initial,validate,merge,stats,grade,parseBulk,upgrade,paperOrder} from './model.mjs'
 test('题目完整，答案与题型对应',()=>{
  const qs=validate(initial()).items.filter(x=>x.type==='question')
- assert.equal(qs.length,44)
+ assert.equal(qs.length,65)
  for(const q of qs){
   assert.ok(q.explain&&q.answer)
   assert.equal(grade(q,q.answer.split('|')[0]),q.kind==='简答'?null:true)
@@ -28,4 +28,24 @@ test('批量导入及异常输入',()=>{
  const db=initial()
  db.items[1].image='https://example.org/image.png'
  assert.throws(()=>validate(db))
+})
+test('旧题库升级不覆盖个人内容，第二次加载不重复添加',()=>{
+ const old=initial()
+ old.items=old.items.filter(t=>!t.id.startsWith('lut-b1-'))
+ old.items.push({id:'private',type:'course',term:0,title:'自建',group:1,updated:23})
+ old.session={id:'unfinished',ids:['math-1'],index:0}
+ const db=upgrade(validate(old))
+ assert.deepEqual(db.session,old.session)
+ assert.deepEqual(db.items.slice(0,old.items.length),old.items)
+ const all=paperOrder(db.items)
+ assert.equal(all.length,21)
+ assert.equal(all.slice(0,5).map(q=>q.answer).join(''),'CCDDA')
+ assert.equal(grade(all[5],'e^2'),true)
+ assert.equal(grade(all[6],''),null)
+ db.items[db.items.indexOf(all[0])]={id:all[0].id,deleted:true,updated:1}
+ all[1].title='本地修改'
+ const again=upgrade(validate(db))
+ assert.equal(paperOrder(again.items).length,20)
+ assert.equal(paperOrder(again.items)[0].title,'本地修改')
+ assert.equal(again.items.length,db.items.length)
 })

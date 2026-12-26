@@ -1,4 +1,4 @@
-import {terms,groups,day,validate,merge,stats,grade,initial,parseBulk} from './model.mjs'
+import {terms,groups,day,validate,merge,stats,grade,initial,parseBulk,upgrade,paperOrder} from './model.mjs'
 const $=s=>document.querySelector(s)
 const modal=$('dialog')
 const key='zhiyu.study.v1'
@@ -53,7 +53,7 @@ async function boot(){
   r.onupgradeneeded=()=>r.result.createObjectStore('state')
   storage=await request(r)
   const saved=await request(storage.transaction('state').objectStore('state').get('db'))
-  db=saved?validate(saved):initial()
+  db=saved?upgrade(validate(saved)):initial()
   session=db.session
   if(session&&session.index<session.ids.length)page='quiz'
   render()
@@ -69,7 +69,7 @@ async function save(changes=[],patch={}){
  try{
   const tx=storage.transaction('state','readwrite'),store=tx.objectStore('state')
   const latest=await request(store.get('db'))||db
-  const merged=new Map(latest.items.map(x=>[x.id,x]))
+  const merged=new Map(upgrade(latest).items.map(x=>[x.id,x]))
   for(const x of changes)merged.set(x.id,x)
   const next=validate({...latest,term:db.term,...patch,items:[...merged.values()],session})
   await new Promise((resolve,reject)=>{
@@ -140,9 +140,10 @@ function book(){
  <div class="panel prose"><h2>添加练习</h2><p>进入科目后可逐题录入或批量粘贴题目。课内作业和样卷题包可直接从本机导入。</p>
  <div class="actions">${btn('newq','录入题目','white')}${btn('bulk','批量粘贴','white')}${btn('start','随机练习','primary')}</div></div>`
  const c=chosen(),list=questions.filter(matches)
+ const count=c.id==='math'?paperOrder(list).length:0
  return `<div class="row heading">${btn('go:book',I('left',16)+'全部科目','link')}${btn('course:'+c.id,'编辑科目','link')}</div>
  <section class="panel prose"><small>${groups[c.group]} · ${terms[c.term]} · ${list.length} 题</small><h2>${esc(c.title)}</h2>
- <div class="actions">${btn('start:'+c.id,I('play',16)+'开始练习','primary')}${btn('newq','录入题目','white')}${btn('bulk','批量粘贴','white')}</div></section>
+ <div class="actions">${btn('start:'+c.id,I('play',16)+'开始练习','primary')}${count?btn('b1','B1 卷序练习 · '+count+' 题','white'):''}${btn('newq','录入题目','white')}${btn('bulk','批量粘贴','white')}</div></section>
  ${c.id==='math'?btn('textbook','按教材题号录入错题','white'):''}<section class="panel list">${qrows(list)}</section>`
 }
 function qrows(list,isWrong=false){
@@ -186,7 +187,7 @@ function settings(){
  <label>称呼<input name="name" maxlength="24" placeholder="同学" value="${esc(db.name)}"></label>
  <label>当前学期<select name="term">${termOptions(db.term)}</select></label>
  <button class="primary">保存设置</button></form></section>
- <section class="panel prose"><h2>知屿 · 大学学习平台</h2><p>版本 1.0.0　·　MIT 开源许可</p>
+ <section class="panel prose"><h2>知屿 · 大学学习平台</h2><p>版本 1.1.0　·　MIT 开源许可</p>
  <div class="actions">${btn('go:data','题包与备份','white')}<a href="https://github.com/jiejie588/study-island" target="_blank" rel="noopener">GitHub 项目 ↗</a></div></section>`
 }
 
@@ -223,7 +224,7 @@ function quiz(){
  ${q.kind==='单选'?q.choices.map((s,i)=>`<label class="choice ${shown&&q.answer===letter(i)?'correct':shown&&val===letter(i)?'incorrect':''}"><input type="radio" name="answer" value="${letter(i)}" ${letter(i)===val?'checked':''} ${shown?'disabled':''} required><b>${letter(i)}</b>${s===letter(i)?'':esc(s)}</label>`).join(''):
  `<textarea name="answer" maxlength="60000" ${shown?'readonly':q.kind==='填空'?'required':''} placeholder="${q.kind==='填空'?'输入答案':'写下思路，也可以在纸上完成后查看参考'}">${esc(val)}</textarea>`}
  ${shown?'':`<button class="primary">${q.kind==='简答'?'查看参考并自评':'提交答案'}</button>`}</form>
- ${shown?`<div class="feedback ${record&&!record.ok?'miss':''}"><h3>${record?(record.ok?'回答正确':'已加入错题本'):'请对照参考自评'}</h3><p><b>参考答案　</b>${esc(q.answer.replaceAll('|',' / '))}</p>
+ ${shown?`<div class="feedback ${record&&!record.ok?'miss':''}"><h3>${record?(record.ok?'回答正确':'已加入错题本'):'请对照参考自评'}</h3><p><b>参考答案　</b>${esc(q.kind==='单选'?q.answer+(q.choices[q.answer.charCodeAt(0)-65]===q.answer?'':' · '+q.choices[q.answer.charCodeAt(0)-65]):q.kind==='填空'?q.answer.replaceAll('|',' / '):q.answer)}</p>
  ${q.solution?photo(q.solution):''}<p><b>解析　</b>${esc(q.explain)}</p></div>
  <div class="actions">${record?btn('why:'+q.id,'写错因 / 总结','white')+btn('next',session.index+1===session.ids.length?'查看本轮总结':'下一题','primary'):
  btn('grade:no','还需练习','white')+btn('grade:yes','已答对','primary')}</div>`:''}</section>`
@@ -400,6 +401,7 @@ document.addEventListener('click',async e=>{
   case 'reflect':reflect(x);break
   case 'round':reflect({},null,true);break
   case 'why':reflect(reviews.find(t=>t.q===v)||{},x);break
+  case 'b1':await begin(paperOrder(questions));break
   case 'start':setup(questions.filter(matches));break
   case 'one':await begin([x]);break
   case 'resume':go('quiz');break
@@ -426,7 +428,18 @@ document.addEventListener('click',async e=>{
    d.append(e.target.closest('button').querySelector('img').cloneNode())
    document.body.append(d);d.showModal();d.querySelector('button').onclick=()=>d.close();d.onclose=()=>d.remove();break
   }
-  case 'update':try{const reg=await navigator.serviceWorker.getRegistration();await reg.update();toast('已检查更新，请重新打开应用')}catch{toast('请检查网络后重试')}break
+  case 'update':try{
+   const reg=await navigator.serviceWorker.getRegistration()
+   await reg.update()
+   const worker=reg.installing||reg.waiting
+   if(worker){
+    toast('正在更新，下载完成后自动刷新')
+    worker.addEventListener('statechange',()=>{
+     if(worker.state==='activated')location.reload()
+     if(worker.state==='redundant')toast('未完成更新，请联网重试')
+    })
+   }else location.reload()
+  }catch{toast('请检查网络后重试')}break
  }
 })
 boot()
