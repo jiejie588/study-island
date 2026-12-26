@@ -14,3 +14,4 @@ Thumbs.db
 *.xlsx
 private/
 *.ico
+!release.json

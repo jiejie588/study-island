@@ -23,6 +23,8 @@
 
 本项目按 MIT 许可开放代码和内置题目。请勿提交私人题包、试卷、课程资料、个人作答、备份或密钥。导出的 JSON 是明文文件，请妥善保管。
 
+若更新后仍显示旧内容，请在原应用进入「更多 → 题包与备份 → 检查更新」。也可在原浏览器使用[更新修复工具](https://jiejie588.github.io/study-island/repair.html)。它仅处理程序资源，无需卸载应用或清除网站数据。
+
 ## 开发
 
 静态 HTML、CSS 和原生 JavaScript，无构建步骤。用本地静态服务器从项目根目录提供文件，确保 .mjs 的 MIME 类型是 JavaScript。使用 localhost 或 HTTPS。Node.js 22 及以上可运行 `node --test model.test.mjs`。
@@ -30,6 +32,6 @@
 - `bank.mjs` 存放原创题目，已发布题目 ID 应保持稳定。
 - `model.mjs` 负责判题、错题状态、导入校验和合并。
 - `app.js` 负责交互和本地数据。题包与完整备份格式一致，版本号为 1，图片使用内嵌 PNG。
-- `sw.js` 缓存应用资源。发布前更新缓存版本号，新增静态资源需加入缓存列表。
+- `sw.js` 仅在文件全部下载、摘要匹配后切换离线缓存。发布前同步递增 `sw.js` 和 `update.js` 的版本号，新增资源记入 `release.mjs`，运行 `node release.mjs` 并提交 `release.json`。运行 `node release.mjs --check` 可检查清单。
 
 在 main 分支根目录通过 GitHub Pages 部署。欢迎提交可复现的问题、改进方案或原创练习题。

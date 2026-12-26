@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#116a59">
+<title>知屿 · 更新修复</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f7f4;color:#183c34;font:16px/1.7 system-ui,sans-serif}
+main{margin:10vh auto;width:min(92%,440px);background:white;padding:28px;border-radius:18px}
+img{width:44px}h1{font-size:23px}p{color:#445e57}
+#status{background:#f2f7f4;padding:14px;border-radius:10px}
+button,a{display:block;font:inherit;color:#116a59;text-align:center;border:0;text-decoration:none;padding:12px;width:100%;cursor:pointer}
+button{background:#116a59;color:white;border-radius:10px}button:disabled{opacity:.55}
+</style>
+<main><img src="./icon.svg" alt="知屿"><h1>修复应用更新</h1>
+<p>仅更新当前浏览器里的程序文件，保留学习记录。桌面应用可能使用独立存储，请回原来的图标查看错题。</p>
+<p id="status" role="status">正在连接更新服务…</p>
+<button disabled>重新检查</button><a id="return" href="./">返回知屿</a></main>
+<script type="module">
+ const button=document.querySelector('button'),status=document.querySelector('#status')
+ import('./update.js?repair='+Date.now()).then(({checkUpdate})=>{
+  button.disabled=false
+  button.onclick=()=>checkUpdate(button,status,true)
+  button.click()
+ }).catch(()=>{
+  status.textContent='更新服务暂时无法访问，请检查网络后重试。'
+  button.disabled=false
+  button.onclick=()=>location.reload()
+ })
+</script></html>

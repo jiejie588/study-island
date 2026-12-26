@@ -1,4 +1,5 @@
 import {terms,groups,day,validate,merge,stats,grade,initial,parseBulk,upgrade,paperOrder} from './model.mjs'
+import {currentVersion,register,checkUpdate} from './update.js'
 const $=s=>document.querySelector(s)
 const modal=$('dialog')
 const key='zhiyu.study.v1'
@@ -174,20 +175,23 @@ function review(){
  <section class="panel list">${reviewRows(reviews.filter(matches))}</section>`
 }
 function data(){
- return `<section class="panel prose"><h2>导入题包与备份</h2>
+ return `<section class="panel prose"><div class="row"><h2>知屿 ${currentVersion}</h2>${btn('update','检查更新','primary')}</div>
+ <p id="updateStatus" role="status">${navigator.serviceWorker?.controller?'离线功能已就绪':'首次使用请联网完成加载。'}</p>
+ <a href="./repair.html">更新遇到问题？打开修复工具</a></section>
+ <section class="panel prose"><h2>导入题包与备份</h2>
  <p>选择知屿 JSON 文件即可合并题库和记录。相同编号以最近修改或删除为准。导入前建议先导出本机备份。</p>
  <div class="actions">${btn('import',I('plus',16)+'导入题包或备份','primary')}${btn('export',I('download',16)+'导出备份','white')}</div>
  <p>数据保存在本机浏览器。换设备或清理缓存前请导出备份，私下传给另一台设备后导入。文件可能包含原题和个人作答，请勿公开。</p></section>
  <section class="panel prose"><h2>安装到手机或电脑</h2><p>iPhone 请用 Safari 打开下方网址，点「分享 → 添加到主屏幕」。安卓或电脑请在浏览器菜单选择「安装应用」或「添加到主屏幕」。先完成安装，再在应用里导入题包。</p>
  <a href="https://jiejie588.github.io/study-island/">https://jiejie588.github.io/study-island/</a>
- <p>${navigator.serviceWorker?.controller?'离线功能已就绪':'请联网刷新一次以启用离线功能'}</p>${btn('update','检查更新','white')}</section>`
+ </section>`
 }
 function settings(){
  return `<section class="panel prose"><h2>个人设置</h2><form id="profile">
  <label>称呼<input name="name" maxlength="24" placeholder="同学" value="${esc(db.name)}"></label>
  <label>当前学期<select name="term">${termOptions(db.term)}</select></label>
  <button class="primary">保存设置</button></form></section>
- <section class="panel prose"><h2>知屿 · 大学学习平台</h2><p>版本 1.1.0　·　MIT 开源许可</p>
+ <section class="panel prose"><h2>知屿 · 大学学习平台</h2><p>版本 ${currentVersion}　·　MIT 开源许可</p>
  <div class="actions">${btn('go:data','题包与备份','white')}<a href="https://github.com/jiejie588/study-island" target="_blank" rel="noopener">GitHub 项目 ↗</a></div></section>`
 }
 
@@ -428,20 +432,18 @@ document.addEventListener('click',async e=>{
    d.append(e.target.closest('button').querySelector('img').cloneNode())
    document.body.append(d);d.showModal();d.querySelector('button').onclick=()=>d.close();d.onclose=()=>d.remove();break
   }
-  case 'update':try{
-   const reg=await navigator.serviceWorker.getRegistration()
-   await reg.update()
-   const worker=reg.installing||reg.waiting
-   if(worker){
-    toast('正在更新，下载完成后自动刷新')
-    worker.addEventListener('statechange',()=>{
-     if(worker.state==='activated')location.reload()
-     if(worker.state==='redundant')toast('未完成更新，请联网重试')
-    })
-   }else location.reload()
-  }catch{toast('请检查网络后重试')}break
+  case 'update':await checkUpdate(e.target.closest('button'),$('#updateStatus'));break
  }
 })
 boot()
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线功能暂不可用'))
+if('serviceWorker'in navigator){
+ const controlled=!!navigator.serviceWorker.controller
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(!controlled)return
+  const status=$('#updateStatus')
+  if(status)status.textContent='新版已就绪，重新打开应用即可启用。'
+  else toast('新版已就绪，重新打开应用即可启用')
+ })
+ register().catch(()=>toast('离线更新暂不可用，请稍后重试'))
+}
 
