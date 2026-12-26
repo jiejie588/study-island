@@ -1,4 +1,5 @@
 import {terms,groups,day,validate,merge,stats,grade,initial,parseBulk,upgrade,paperOrder,resumeIndex} from './model.mjs'
+import {obstacles,reviewRowsFor,composeReview,polishRequest,parsePolish} from './draft.mjs'
 import {currentVersion,register,checkUpdate} from './update.js'
 const $=s=>document.querySelector(s)
 const modal=$('dialog')
@@ -124,7 +125,7 @@ function home(){
  ${cards(activeCourses.slice(0,3))}
  <div class="grid"><section class="panel daily"><div class="row"><h2><span class="accent"></span>每日一题</h2>${daily?tag(get(daily.course).title):''}</div>
  ${daily?`<p>${esc(daily.title)}</p>${btn('one:'+daily.id,'去答题 '+I('right',15),'primary')}`:empty('请先添加题目')}</section>
- <section class="panel"><div class="row"><h2><span class="accent"></span>最近复盘</h2>${btn('reflect',I('plus',16)+'写总结','link')}</div>
+ <section class="panel"><div class="row"><h2><span class="accent"></span>最近复盘</h2>${btn('reflect',I('note',16)+'帮我写总结','link')}</div>
  ${reviews.length?reviewRows(reviews.slice(0,2)):`<div class="blank">${I('review',32)}<p>练习后，记下错因和解题方法</p></div>`}</section></div>`
 }
 function cards(list){
@@ -167,10 +168,10 @@ function wrong(){
  <section class="panel list"><p class="hint">答错自动收录，连续答对两次归入「已掌握」。再次答错会回到「待巩固」。</p>${list.length?qrows(list,true):empty('当前分类没有错题')}</section>`
 }
 function reviewRows(list){
- return list.map(x=>btn('reflect:'+x.id,`<div class="grow"><h3>${esc(x.title)}</h3><small>${day(x.updated)} · ${esc(get(x.course)?.title||'综合复盘')}</small><p>${esc(x.body||x.gap)}</p></div>${I('right',16)}`,'entry')).join('')||empty('还没有总结，写下今天最值得记住的一点。')
+ return list.map(x=>btn('reflect:'+x.id,`<div class="grow"><h3>${esc(x.title)}</h3><small>${day(x.updated)} · ${esc(get(x.course)?.title||'综合复盘')}</small><p>${esc(x.body||x.gap)}</p></div>${I('right',16)}`,'entry')).join('')||empty('点「帮我写总结」，用答题记录起草第一篇复盘。')
 }
 function review(){
- return `<div class="row heading">${selectFilter()}${btn('reflect',I('plus',16)+'写总结','primary')}</div>
+ return `<div class="row heading">${selectFilter()}${btn('reflect',I('note',16)+'帮我写总结','primary')}</div>
  <section class="panel list">${reviewRows(reviews.filter(matches))}</section>`
 }
 function data(){
@@ -230,13 +231,13 @@ function quiz(){
  ${shown?'':`<button class="primary">${q.kind==='简答'?'查看参考并自评':'提交答案'}</button>`}</form>
  ${shown?`<div class="feedback ${record&&!record.ok?'miss':''}"><h3>${record?(record.ok?'回答正确':'已加入错题本'):'请对照参考自评'}</h3><p><b>参考答案　</b>${esc(q.kind==='单选'?q.answer+(q.choices[q.answer.charCodeAt(0)-65]===q.answer?'':' · '+q.choices[q.answer.charCodeAt(0)-65]):q.kind==='填空'?q.answer.replaceAll('|',' / '):q.answer)}</p>
  ${q.solution?photo(q.solution):''}<p><b>解析　</b>${esc(q.explain)}</p></div>
- <div class="actions">${record?btn('why:'+q.id,'写错因 / 总结','white')+btn('next',finished?'查看本轮总结':'下一题','primary'):
+ <div class="actions">${record?btn('why:'+q.id,'起草复盘','white')+btn('next',finished?'查看本轮总结':'下一题','primary'):
  btn('grade:no','还需练习','white')+btn('grade:yes','已答对','primary')}</div>`:''}</section>`
 }
 function result(){
  const list=answers(),missed=list.filter(x=>!x.ok)
- return `<section class="panel prose"><h2>本轮完成 ${list.length} 题，答对 ${list.length-missed.length} 题</h2><p>${missed.length?'答错的题已自动加入错题本。':'这轮全对，试着用自己的话总结解法。'}</p>
- <div class="actions">${missed.length?btn('redo','重练本轮错题','primary'):''}${btn('round','写本轮总结','white')}${btn('go:book','返回题库','white')}</div></section>
+ return `<section class="panel prose"><h2>本轮完成 ${list.length} 题，答对 ${list.length-missed.length} 题</h2><p>${missed.length?'答错的题已自动加入错题本。':'这轮全对，可以直接起草本轮总结。'}</p>
+ <div class="actions">${missed.length?btn('redo','重练本轮错题','primary'):''}${btn('round','起草本轮总结','white')}${btn('go:book','返回题库','white')}</div></section>
  <section class="panel list"><h2>本轮回顾</h2>${list.map(x=>`<div class="entry">${tag(x.ok?'正确':'错误',x.ok?0:2)}${btn('why:'+x.q,esc(get(x.q)?.title||'已删除'),'grow left')}${btn('one:'+x.q,'重练','link')}</div>`).join('')}</section>`
 }
 async function begin(list){
@@ -283,19 +284,98 @@ function questionForm(x={},wrong=false){
  $('#choices').hidden=$('#kind').value!=='单选'
 }
 function reflect(x={},q,round=false){
- const list=round?answers():[],bad=list.filter(x=>!x.ok)
  const related=q||get(x.q)
  const last=related&&attempt(related)?.lastWrong
+ const initialTitle=x.title||(related?'单题复盘 · '+related.title.slice(0,50):day()+(round?' 本轮练习':' 学习复盘'))
+ const fixed=!!related||round
  popup('复盘总结',`<form id="reflection" data-id="${x.id||''}" data-q="${related?.id||''}">
- ${related?`<details open><summary>${esc(related.title)}</summary>${figure(related)}
+ ${related?`<details><summary>查看原题与解析</summary><p>${esc(related.title)}</p>${figure(related)}
  <p>${last?'最近错答：'+esc(last.answer||'纸上作答')+'<br>':''}参考：${esc(related.answer)}</p>${related.solution?photo(related.solution):''}<p>${esc(related.explain)}</p></details>`:''}
- ${chooseCourse(related?.course||x.course||filter,true)}
- ${field('title','标题',x.title||(q?'错因 · '+q.title.slice(0,50):day()+' 练习复盘'),false,true,'',150)}
- ${field('body','解题方法与收获',x.body||(round?`本轮完成 ${list.length} 题，答对 ${list.length-bad.length} 题。\n`:''),true)}
- ${field('gap','错因分析',x.gap||(round?bad.map(t=>get(t.q)?.title).join('\n').slice(0,50000):''),true,false,'概念混淆、计算失误，还是漏看条件？')}
- ${field('next','下次怎么做',x.next,true,false,'下次遇到同类题，第一步做什么？')}${foot(x)}</form>`)
+ <div class="fields">${chooseCourse(related?.course||x.course||filter,true)}
+ ${fixed?'':`<label>练习范围<select id="period"><option value="1">今天</option><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="0">全部记录</option></select></label>`}</div>
+ <div class="draftbox">
+ <div class="row"><b>${related?'这道题':round?'本轮练习':'学习复盘'}</b>${btn('compose','帮我写','primary')}</div>
+ <div class="reasons">${obstacles.map(([text],i)=>`<button type="button" data-a="reason:${i}" aria-pressed="false">${text}</button>`).join('')}</div>
+ <small role="status" id="draftStatus"></small>
+ </div>
+ ${field('title','标题',initialTitle,false,true,'',150)}
+ ${field('body','方法与收获',x.body||'',true,false,'也可以只写几个关键词')}
+ ${field('gap','卡在哪里（选填）',x.gap||'',true,false,'说不清也可以留空')}
+ ${field('next','下次怎么做',x.next||'',true,false,'写一件能做到的小事')}
+ <div class="share-review">
+ <div class="actions">${btn('copyreview','复制给 ChatGPT','white')}${btn('pastebox','填入润色稿','link')}</div>
+ <small role="status" id="copyStatus">只复制上面四栏和润色要求。请自行粘贴到对话中，不会自动发送。</small>
+ <textarea id="copyFallback" aria-label="手动复制" hidden readonly></textarea>
+ <div id="pastebox" hidden><label>粘贴 ChatGPT 回复<textarea id="polished" maxlength="60000" placeholder="【方法与收获】…&#10;【卡在哪里】…&#10;【下次怎么做】…"></textarea></label>
+ ${btn('applypolish','应用润色稿','white')} <small role="status" id="pasteStatus"></small></div>
+ </div>
+ ${foot(x)}</form>`)
+ const form=$('#reflection'),fields=form.elements
+ const status=$('#draftStatus')
+ const values=()=>['title','body','gap','next'].map(k=>fields[k].value).join('\n')
+ let previous=x.id?null:values()
+ let reason=-1
+ function write(index=reason){
+  if(values()!==previous&&!confirm('重新起草会替换当前四栏的文字，保存后才会更新原记录。继续吗？'))return false
+  const course=fields.course.value==='all'?'':fields.course.value
+  const days=Number($('#period')?.value||0)
+  const scope=related?'这道题':round?'本轮':days===1?'今天':days?'近 '+days+' 天':'这段时间'
+  const rows=reviewRowsFor(db.items,related?[related]:round?db.items.filter(t=>t.type==='question'):questions,{
+   course:related?'':course,question:related?.id,round:round?session.id:'',days
+  })
+  const draft=composeReview(rows,scope,index)
+  reason=index
+  form.querySelectorAll('.reasons button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===reason)))
+  const subject=get(course)?.title
+  fields.title.value=(draft?.topic?day()+' · '+(subject?subject+' · ':'')+draft.topic:initialTitle).slice(0,150)
+  for(const k of ['body','gap','next'])fields[k].value=draft?.[k]||''
+  status.textContent=rows.length?'根据本机 '+rows.length+' 次作答起草。可点选一个困难，再确认保存。':draft?'已根据你选择的困难起草，确认后可保存。':'这段时间没有作答。选一个困难就能起草，也可以换个范围。'
+  previous=values()
+  return true
+ }
+ form.querySelector('[data-a=compose]').onclick=()=>write()
+ form.querySelectorAll('.reasons button').forEach((b,i)=>b.onclick=()=>write(i===reason?-1:i))
+ for(const input of [fields.course,$('#period')]){
+  if(!input)continue
+  let old=input.value
+  input.onchange=()=>{
+   if(!x.id&&!related&&!write())input.value=old
+   else old=input.value
+  }
+ }
+ if(!x.id)write()
+ else status.textContent='这是你保存的总结。只有确认后才会重新起草。'
 }
-
+async function copyReview(){
+ const f=$('#reflection').elements,status=$('#copyStatus'),fallback=$('#copyFallback')
+ const values=Object.fromEntries(['title','body','gap','next'].map(k=>[k,f[k].value.trim()]))
+ if(!['body','gap','next'].some(k=>f[k].value.trim())){
+  status.textContent='先选一个困难或填几个关键词。';return
+ }
+ const text=polishRequest(values)
+ try{
+  await navigator.clipboard.writeText(text)
+  fallback.hidden=true
+  status.textContent='已复制，请粘贴到 ChatGPT 对话里。收到回复后点「填入润色稿」。'
+ }catch{
+  fallback.value=text;fallback.hidden=false;fallback.focus();fallback.select()
+  status.textContent='浏览器未允许自动复制，请长按下面的文字复制。'
+ }
+}
+function pastePolish(){
+ const text=$('#polished').value.trim()
+ const parts=parsePolish(text)
+ if(!text){$('#pasteStatus').textContent='请先粘贴润色稿。';return}
+ if(!parts){
+  $('#pasteStatus').textContent='没有识别出三个标签，请保留【方法与收获】【卡在哪里】【下次怎么做】。原稿未变。'
+  return
+ }
+ const form=$('#reflection')
+ for(const [k,value] of Object.entries(parts))form.elements[k].value=value
+ $('#pastebox').hidden=true
+ $('#copyStatus').textContent='润色稿已填入，检查后点保存。'
+ form.elements.body.scrollIntoView({block:'center'})
+}
 function download(){
  const a=document.createElement('a')
  const {session:ignored,...content}=db
@@ -403,6 +483,14 @@ document.addEventListener('click',async e=>{
    break
   case 'bulk':popup('批量粘贴',`<form id="bulk">${chooseCourse(filter)}<p class="hint">每题按题目、答案、解析、各个选项依次换行。题间留空行。填空题省略选项，单选题答案写大写字母。</p>${field('text','题目内容','',true,true,'2 的平方是多少？\n4\n2×2=4\n\n下列哪个数是偶数？\nB\n能被 2 整除\n1\n2')}${foot({})}</form>`);break
   case 'reflect':reflect(x);break
+  case 'copyreview':await copyReview();break
+  case 'pastebox':{
+   const box=$('#pastebox')
+   box.hidden=!box.hidden
+   if(!box.hidden){$('#polished').focus();box.scrollIntoView({block:'nearest'})}
+   break
+  }
+  case 'applypolish':pastePolish();break
   case 'round':reflect({},null,true);break
   case 'why':reflect(reviews.find(t=>t.q===v)||{},x);break
   case 'b1':await begin(paperOrder(questions));break

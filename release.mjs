@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 const worker=await readFile('sw.js','utf8')
 const version=worker.match(/^const version='([\d.]+)'/m)?.[1]
 if(!version)throw Error('Missing worker version')
-const files=['index.html','style.css','app.js','model.mjs','bank.mjs','b1.mjs','manifest.webmanifest','landscape.svg','icon.svg','icon-192.png','icon-512.png','apple.png','update.js']
+const files=['index.html','style.css','app.js','model.mjs','bank.mjs','b1.mjs','manifest.webmanifest','landscape.svg','icon.svg','icon-192.png','icon-512.png','apple.png','update.js','draft.mjs']
 const hashes={}
 for(const file of files){
  const bytes=await readFile(file)

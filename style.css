@@ -43,3 +43,22 @@ form{display:grid;gap:16px}form>button{justify-self:start}label{display:grid;gap
 }
 @media(min-width:861px) and (max-width:1100px){.hero{background-size:64% 100%}}
 
+#reflection{grid-template-columns:minmax(0,1fr)}
+#reflection .fields{align-items:stretch}
+#reflection .fields label{min-width:0;flex:1}
+#reflection details p{white-space:pre-wrap}
+.draftbox{padding:14px;border-radius:14px;background:#edf6f1}
+.draftbox .primary{min-height:34px;padding:5px 13px}
+.reasons{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.reasons button{border:1px solid #ccdfd6;border-radius:18px;background:white;color:#365b50;padding:5px 10px;font-size:13px}
+.reasons button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.draftbox small,.share-review small{display:block;color:#4c685e}
+.share-review small,#pastebox,#pastebox button{margin-top:10px}
+.share-review{border-block:1px solid var(--line);padding:15px 0}
+#reflection textarea{line-height:1.6}
+#reflection textarea[name=body]{min-height:128px}
+@media(max-width:660px){
+ #reflection .fields{flex-direction:row;gap:10px}
+ #reflection .fields select{padding-inline:7px;max-width:100%}
+ #reflection .reasons button{min-height:36px}
+}

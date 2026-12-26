@@ -1,4 +1,4 @@
-export const currentVersion='1.1.2'
+export const currentVersion='1.2.0'
 const unsupported='当前浏览器不支持应用更新。请在手机系统浏览器里打开知屿。'
 const incomplete='新版未完整下载，原有记录已保留。请稍后重试。'
 export function register(){

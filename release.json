@@ -1,9 +1,9 @@
 {
-  "version": "1.1.2",
+  "version": "1.2.0",
   "hashes": {
     "index.html": "50326ea6e707973142834e71f28e14faf006ad9d266d47c8eebc2a71d9944a6e",
-    "style.css": "eff047d31a69b484f315bd40d702b46b04561a436602ed4b48dc9707f66ae0ba",
-    "app.js": "a05ac527154eab27b3e2f200e66c6485366a2b40f12a3c960209a847b9e10cb2",
+    "style.css": "be3ceb06997bced8058d8dfa0a956569279f0b65bcf5be05138ae63e86fd9041",
+    "app.js": "fd2ad78afc5b3e5a06f830eef58547c970401ebda8ce8a2d656c6943fc2d70ce",
     "model.mjs": "293362a576061d169c28dfcda3783c727b027b51baf08fa531186f0cec1fc01b",
     "bank.mjs": "557af60654aad36c7cc5d4c7828f38e87ae71acccbd48a7c28b122617681a27a",
     "b1.mjs": "de459a9bbeaa1995190f5f1cfdbec782fe258aabe424e6f7fed6d46bae66822f",
@@ -13,6 +13,7 @@
     "icon-192.png": "dd564cbbd82589c5155c9867798a1a4f198aa58ddca9db4d497274dadbe0c6d8",
     "icon-512.png": "5beba0961e0e8c99eec71dfec9021b7c79ac62d16a560041764d15ca290cee52",
     "apple.png": "248b3c8f79f791216dec2c066d09ce1cfcd55c2bbc8655a791b0912575c0364a",
-    "update.js": "1a915142721f890f0e25a8ad13bf6760b66d7b7b804bafa3a62997115664c053"
+    "update.js": "7a090dd853586dbd886bd68b36ae75534c80a1b22f48768345c3040bed462e5b",
+    "draft.mjs": "eb0d1e90b81ab0a3256321b1c3ea93a40a855407f644da54538002e48c1ca7f0"
   }
 }
